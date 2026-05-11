@@ -82,6 +82,7 @@ class RestaurantList extends Component
 
     public function render()
     {
+
         return view('livewire.restaurant.restaurant-list');
     }
 }

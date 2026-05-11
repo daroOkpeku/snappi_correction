@@ -9,6 +9,8 @@ class PosController extends Controller
 
     public function index()
     {
+
+
         abort_if((!in_array('Order', restaurant_modules()) || !user_can('Create Order')), 403);
         return view('pos.index');
     }
@@ -41,5 +43,4 @@ class PosController extends Controller
     {
         return view('pos.customer-display');
     }
-
 }

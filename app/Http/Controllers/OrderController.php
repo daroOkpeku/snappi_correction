@@ -29,7 +29,7 @@ class OrderController extends Controller
         $payment = Payment::where('order_id', $id)->first();
         $restaurant = restaurant();
         $taxDetails = RestaurantTax::where('restaurant_id', $restaurant->id)->get();
-        $order = Order::find($id);
+        $order = Order::with(['orderItems.menuItem', 'orderItems.modifierOptions', 'customer', 'table', 'payments'])->find($id);
         $receiptSettings = $restaurant->receiptSetting;
         $taxMode = $restaurant->tax_mode ?? 'order';
         $totalTaxAmount = 0;

@@ -19,6 +19,7 @@ use Laravel\Fortify\Contracts\LoginResponse;
 use Illuminate\Validation\ValidationException;
 use App\Actions\Fortify\UpdateUserProfileInformation;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rules\Password;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -34,7 +35,7 @@ class FortifyServiceProvider extends ServiceProvider
 
             public function toResponse($request)
             {
-                
+
                 session(['user' => User::find(user()->id)]);
 
                 if (user()->hasRole('Admin_' . user()->restaurant_id)) {
@@ -94,15 +95,17 @@ class FortifyServiceProvider extends ServiceProvider
 
             \Illuminate\Support\Facades\App::setLocale(session('locale') ?? global_setting()->locale ?? 'en');
 
-            $rules = [
-                'email' => 'required|email:rfc|regex:/(.+)@(.+)\.(.+)/i'
-            ];
 
-            $request->validate($rules);
 
-            $user = User::where('email', $request->email)->first();
+            $validate =    $request->validate([
+                'email' => 'required|email:rfc|regex:/(.+)@(.+)\.(.+)/i',
+                // Password::min(8)->letters()->numbers()->symbols()
+                'password' => ['required', 'string']
+            ]);
 
-            if ($user && Hash::check($request->password, $user->password)) {
+            $user = User::where('email', $validate['email'])->first();
+
+            if ($user && Hash::check($validate['password'], $user->password)) {
 
                 // Added for validation of account login in restaurant
                 User::validateLoginActiveDisabled($user);

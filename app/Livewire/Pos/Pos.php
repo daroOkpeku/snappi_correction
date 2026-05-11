@@ -99,7 +99,7 @@ class Pos extends Component
     public $totalTaxAmount = 0;
     public $orderItemTaxDetails = [];
     public $taxMode;
-    
+
     public  $barcodeError = null;
     public  $barcodeSuccess = null;
 
@@ -153,7 +153,7 @@ class Pos extends Component
         }
 
         if ($this->orderID) {
-            $order = Order::find($this->orderID);
+            $order = Order::with(['table', 'waiter', 'orderItems.menuItem', 'orderItems.modifierOptions'])->find($this->orderID);
             if ($order->status === 'canceled') {
                 return $this->redirect(route('pos.index'), navigate: true);
             }
@@ -184,23 +184,23 @@ class Pos extends Component
             $this->extraCharges = ($order->status === 'kot' && !$this->orderDetail) ? [] : $order->extraCharges;
         }
         $this->cancelReasons = KotCancelReason::where('cancel_order', true)->get();
-    
-        
+
+
         // Handle redirect from another page with ?scan=barcode
         if ($barcode = request('scan')) {
             $this->addByBarcode($barcode);
         }
     }
-    
+
     //  public function addByBarcode(string $barcode): void
     // {
     //     $this->barcodeError = null;
     //     $this->barcodeSuccess = null;
-    
+
     //     $product = MenuItem::withCount('variations', 'modifierGroups')
     //         ->where('barcode', $barcode)
     //         ->first();
-    
+
     //     if (!$product) {
     //         $this->alert('error', __('messages.barcodeNotFound'), [
     //         'toast' => true,
@@ -210,67 +210,67 @@ class Pos extends Component
     //     ]);
     //         return;
     //     }
-    
+
     //     $this->addCartItems(
     //         $product->id,
     //         $product->variations_count,
     //         $product->modifier_groups_count
     //     );
-    
+
     //     $this->barcodeSuccess = "Added: {$product->name}";
     // }
 
 
     public function addByBarcode(string $barcode): void
-{
-    $this->barcodeError = null;
-    $this->barcodeSuccess = null;
+    {
+        $this->barcodeError = null;
+        $this->barcodeSuccess = null;
 
-    // First, try to find the barcode in menu_items table
-    $product = MenuItem::withCount('variations', 'modifierGroups')
-        ->where('barcode', $barcode)
-        ->first();
+        // First, try to find the barcode in menu_items table
+        $product = MenuItem::withCount('variations', 'modifierGroups')
+            ->where('barcode', $barcode)
+            ->first();
 
-    if ($product) {
-        $this->addCartItems(
-            $product->id,
-            $product->variations_count,
-            $product->modifier_groups_count
-        );
+        if ($product) {
+            $this->addCartItems(
+                $product->id,
+                $product->variations_count,
+                $product->modifier_groups_count
+            );
 
-        $this->barcodeSuccess = "Added: {$product->name}";
-        return;
+            $this->barcodeSuccess = "Added: {$product->name}";
+            return;
+        }
+
+        // If not found in menu_items, search in menu_item_variations table
+        $variation = MenuItemVariation::where('barcode', $barcode)->first();
+
+        if (!$variation) {
+            $this->alert('error', __('messages.barcodeNotFound'), [
+                'toast' => true,
+                'position' => 'top-end',
+                'showCancelButton' => false,
+                'cancelButtonText' => __('app.close')
+            ]);
+            return;
+        }
+
+        // Handle variation the same way setPosVariation does
+        $modifiersAvailable = $variation->menuItem->modifiers->count();
+
+        if ($modifiersAvailable) {
+            // Has modifiers — open the modifiers modal
+            $this->selectedModifierItem = $variation->menu_item_id . '_' . $variation->id;
+            $this->showModifiersModal = true;
+        } else {
+            // No modifiers — add directly to cart
+            $cartKey = '"' . $variation->menu_item_id . '_' . $variation->id . '"';
+            $this->orderItemVariation[$cartKey] = $variation;
+            $this->syncCart($cartKey);
+        }
+
+        $this->barcodeSuccess = "Added: {$variation->variation}";
     }
-
-    // If not found in menu_items, search in menu_item_variations table
-    $variation = MenuItemVariation::where('barcode', $barcode)->first();
-
-    if (!$variation) {
-        $this->alert('error', __('messages.barcodeNotFound'), [
-            'toast' => true,
-            'position' => 'top-end',
-            'showCancelButton' => false,
-            'cancelButtonText' => __('app.close')
-        ]);
-        return;
-    }
-
-    // Handle variation the same way setPosVariation does
-    $modifiersAvailable = $variation->menuItem->modifiers->count();
-
-    if ($modifiersAvailable) {
-        // Has modifiers — open the modifiers modal
-        $this->selectedModifierItem = $variation->menu_item_id . '_' . $variation->id;
-        $this->showModifiersModal = true;
-    } else {
-        // No modifiers — add directly to cart
-        $cartKey = '"' . $variation->menu_item_id . '_' . $variation->id . '"';
-        $this->orderItemVariation[$cartKey] = $variation;
-        $this->syncCart($cartKey);
-    }
-
-    $this->barcodeSuccess = "Added: {$variation->variation}";
-}
     public function UpdatedOrderType($value)
     {
 
@@ -286,7 +286,7 @@ class Pos extends Component
             return;
         }
 
-        $order = $this->tableOrderID ? $this->tableOrder->activeOrder : Order::find($this->orderID);
+        $order = $this->tableOrderID ? $this->tableOrder->activeOrder : Order::with(['orderItems.menuItem', 'orderItems.modifierOptions', 'customer', 'table', 'payments'])->find($this->orderID);
 
         // Early return if no valid order or order is paid
         if (!$order || $order->status === 'paid') {
@@ -383,7 +383,7 @@ class Pos extends Component
         }
 
         $this->dispatch('play_beep');
-        $this->menuItem = MenuItem::find($id);
+        $this->menuItem = MenuItem::with(['variations', 'modifierGroups.modifierOptions'])->find($id);
 
         // Initialize item note if it doesn't exist
         if (!isset($this->itemNotes[$id])) {
@@ -1577,11 +1577,17 @@ class Pos extends Component
             ->with('stock')
             ->when(!empty($this->filterCategories), fn($q) => $q->where('item_category_id', $this->filterCategories))
             ->search('item_name', $this->search)
-            ->get()
-            ->map(function ($item) {
-                $item->quantity = $item->stock->quantity ?? 0;
-                return $item;
-            });
+            //->get()
+            ->paginate(10);
+        // ->map(function ($item) {
+        //     $item->quantity = $item->stock->quantity ?? 0;
+        //     return $item;
+        // })->paginate(10);
+
+        $query->getCollection()->transform(function ($item) {
+            $item->quantity = $item->stock->quantity ?? 0;
+            return $item;
+        });
 
 
         // $query = $query->search('item_name', $this->search)->get();

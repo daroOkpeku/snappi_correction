@@ -48,12 +48,29 @@ class Files
         $uploadedFile->storeAs('temp', $newName);
 
         if (($width && $height) && File::extension($uploadedFile->getClientOriginalName()) !== 'svg') {
-            Image::make($tempPath)
-                ->resize($width, $height, function ($constraint) {
+            $image = Image::make($tempPath);
+            
+            // Convert to WebP for better compression (except for PNG with transparency)
+            $extension = File::extension($uploadedFile->getClientOriginalName());
+            $isPngWithTransparency = ($extension === 'png') && $image->pickColor(0, 0, 'hex')->alpha() < 1;
+            
+            if (!$isPngWithTransparency) {
+                // Convert to WebP with 80% quality for better compression
+                $image->resize($width, $height, function ($constraint) {
                     $constraint->aspectRatio();
                     $constraint->upsize();
-                })
-                ->save();
+                })->encode('webp', 80)->save($tempPath);
+                
+                // Update filename to use .webp extension
+                $newName = pathinfo($newName, PATHINFO_FILENAME) . '.webp';
+                $newPath = $folder . '/' . $newName;
+            } else {
+                // Keep original format for transparent PNGs
+                $image->resize($width, $height, function ($constraint) {
+                    $constraint->aspectRatio();
+                    $constraint->upsize();
+                })->save();
+            }
         }
 
         Storage::put($newPath, File::get($tempPath), ['public']);

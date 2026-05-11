@@ -149,6 +149,8 @@
                 @endforelse
                 </ul>
             </div>
+
+            <div> {{ $menuItems->links() }}</div>
         </div>
     </div>
 </div>

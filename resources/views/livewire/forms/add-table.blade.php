@@ -7,7 +7,7 @@
                 <x-select id="area_id" class="mt-1 block w-full" wire:model="area">
                     <option value="">--</option>
                     @foreach ($areas as $item)
-                    <option value="{{ $item->id }}">{{ $item->area_name }}</option>
+                    <option value="{{ $item->id }}">{{ $item->area_name }} </option>
                     @endforeach
                 </x-select>
                 <x-input-error for="area" class="mt-2" />

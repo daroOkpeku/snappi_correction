@@ -71,7 +71,6 @@ class RestaurantTable extends Component
             'showCancelButton' => false,
             'cancelButtonText' => __('app.close')
         ]);
-
     }
 
     #[On('hideEditCustomer')]
@@ -94,10 +93,10 @@ class RestaurantTable extends Component
             ]);
             return;
         }
-        
+
         $this->resetValidation();
         $this->reset('rejectionReason');
-        
+
         if ($status == 'Rejected') {
             $this->showRejectionReasonModal = true;
         } else {
@@ -143,11 +142,11 @@ class RestaurantTable extends Component
     public function render()
     {
         $query = Restaurant::with(['package', 'branches'])
-        ->where(function ($q) {
-            return $q->where('name', 'like', '%' . $this->search . '%')
-                ->orWhere('id', 'like', '%' . $this->search . '%')
-                ->orWhere('email', 'like', '%' . $this->search . '%');
-        })
+            ->where(function ($q) {
+                return $q->where('name', 'like', '%' . $this->search . '%')
+                    ->orWhere('id', 'like', '%' . $this->search . '%')
+                    ->orWhere('email', 'like', '%' . $this->search . '%');
+            })
             ->orderByDesc('id')
             ->withCount('branches');
 
@@ -155,11 +154,10 @@ class RestaurantTable extends Component
             $query->where('approval_status', $this->filterStatus);
         }
 
-        $query = $query->paginate(20);
+        $query = $query->paginate(10);
 
         return view('livewire.restaurant.restaurant-table', [
             'restaurants' => $query
         ]);
     }
-
 }
